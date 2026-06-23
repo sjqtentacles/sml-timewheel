@@ -1,0 +1,13 @@
+(* Test executable basis: the timing-wheel library plus the harness, helpers,
+   and per-feature suites. *)
+$(SML_LIB)/basis/basis.mlb
+
+../src/timewheel.mlb
+
+harness.sml
+support.sml
+test_basic.sml
+test_cascade.sml
+test_cancel.sml
+entry.sml
+main.sml

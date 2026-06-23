@@ -1,0 +1,8 @@
+(* MLB for the sml-timewheel library: the Basis library plus the timing-wheel
+ * sources. Consumers reference this file.
+ *
+ * There are no vendored dependencies; the structure `TimeWheel` is the only
+ * thing this library exports. *)
+$(SML_LIB)/basis/basis.mlb
+timewheel.sig
+timewheel.sml
