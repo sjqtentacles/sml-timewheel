@@ -79,7 +79,18 @@ struct
      `d - now`, clamped to the top level for deadlines beyond the wheel's full
      range. This is the kernel's range test -- level 0 holds the next `size_0`
      ticks, level 1 the next `size_0 * size_1`, and so on. Returns the level
-     index. *)
+     index.
+
+     The bound is a STRICT `<`, not `<=`: level i's slot index is
+     `(deadline div g) mod size`, which can only distinguish `ticksAway`
+     values in `[0, g*size - 1]` -- exactly `g*size` distinct residues. A
+     `ticksAway` of precisely `g*size` aliases to the same slot as
+     `ticksAway = 0`, so admitting it into level i lets a timer get cascaded
+     into level 0 (or any lower level) at a slot that fires on the very same
+     tick it was re-placed on -- a full level-span before its real deadline.
+     (Found by property-based testing: schedule a timer whose distance from
+     `now` at cascade time lands exactly on a level boundary, e.g. ticksAway
+     = 8 for an 8-slot level 0 -- it fired 8 ticks early.) *)
   fun levelFor (levels : 'a level vector, now, d) =
     let
       val n = Vector.length levels
@@ -89,7 +100,7 @@ struct
         else
           let val { g, size, ... } = Vector.sub (levels, i)
           in
-            if ticksAway <= g * size then i else go (i + 1)
+            if ticksAway < g * size then i else go (i + 1)
           end
     in
       go 0

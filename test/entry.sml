@@ -5,6 +5,7 @@ fun runAllSuites () =
   ; BasicTests.run ()
   ; CascadeTests.run ()
   ; CancelTests.run ()
+  ; PropertyTests.run ()
   ; Harness.run () )
 
 fun main () =

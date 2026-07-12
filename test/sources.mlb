@@ -1,6 +1,19 @@
 (* Test executable basis: the timing-wheel library plus the harness, helpers,
-   and per-feature suites. *)
+   and per-feature suites.
+
+   sml-check is a TEST-only dependency: the library itself does not depend on
+   it, and only test_properties.sml needs it. Include order for the flat
+   Poly/ML `use` model (tools/polybuild): sml-prng -> sml-test (check.sig
+   references Test.test in its toTest bridge) -> sml-check -> our own
+   Harness -> the library under test -> the suites + entry/main shims. *)
 $(SML_LIB)/basis/basis.mlb
+
+../lib/github.com/sjqtentacles/sml-prng/prng.sig
+../lib/github.com/sjqtentacles/sml-prng/prng.sml
+../lib/github.com/sjqtentacles/sml-test/test.sig
+../lib/github.com/sjqtentacles/sml-test/test.sml
+../lib/github.com/sjqtentacles/sml-check/check.sig
+../lib/github.com/sjqtentacles/sml-check/check.sml
 
 ../src/timewheel.mlb
 
@@ -9,5 +22,6 @@ support.sml
 test_basic.sml
 test_cascade.sml
 test_cancel.sml
+test_properties.sml
 entry.sml
 main.sml
