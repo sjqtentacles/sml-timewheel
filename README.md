@@ -12,7 +12,7 @@ calls `advance`. No FFI, no wall-clock, no external dependencies, and
 
 ## Status
 
-- 70 assertions, green on MLton and Poly/ML.
+- 93 assertions, green on MLton and Poly/ML.
 - Basis library only; no vendored dependencies, builds standalone.
 - Pure and deterministic across compilers: no FFI, no wall-clock, no ambient
   randomness, no threads. The same sequence of `schedule` / `advance` /
@@ -88,9 +88,11 @@ val pending  : 'a t -> int
   (`n >= 0`) and returns every payload fired in those ticks.
 - **`make {wheelSizes}`** takes the per-level slot counts, lowest (finest)
   level first. `[256, 64, 64, 64]` is the canonical four-level wheel. Every
-  size must be `>= 2` and the list non-empty, else `Domain` is raised.
+  size must be `>= 2` and the list non-empty, else `Domain` is raised. The
+  product of all sizes but the last must not exceed 2^31 - 1 (`Domain`).
 - **`schedule`** arms a timer `delay` ticks from *now* (the current tick).
-  `delay` must be `>= 1` (`Domain` otherwise). Ids are assigned in strictly
+  `delay` must be `>= 1` (`Domain` otherwise). The clock and every deadline
+  stop at tick 2^31 - 1 on both compilers; going past it is `Domain`. Ids are assigned in strictly
   increasing order and never reused, even after cancellation.
 - **Fire order** is fully deterministic: ticks fire in increasing order, and
   multiple timers due on the *same* tick fire in **insertion order** (the order
@@ -124,7 +126,7 @@ make example     # build + run examples/demo.sml
 make clean
 ```
 
-Both compilers run the same strict-TDD suite (70 assertions): exact-tick
+Both compilers run the same strict-TDD suite (93 assertions): exact-tick
 firing (a delay-`k` timer fires on tick `k` and not before/after), the
 single-`advance` stream matching tick-by-tick stepping, multi-level cascading
 to the correct absolute tick (including delays reaching the third wheel and

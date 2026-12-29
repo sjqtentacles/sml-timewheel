@@ -94,6 +94,34 @@ struct
                  (fn () => W.schedule (bigWheel ()) {delay = ~3, payload = 1})
       val () = Harness.checkRaises "advance by a negative amount raises"
                  (fn () => W.advance (bigWheel ()) (~1))
+
+      val () = Harness.section "range limits are Domain, never Overflow"
+      fun outcome f = (ignore (f ()); "ok")
+        handle Domain => "Domain" | Overflow => "Overflow" | _ => "other"
+      fun mk sizes () : int W.t = W.make {wheelSizes = sizes}
+      val () = Harness.checkString "[256,256,256,256] builds"
+                 ("ok", outcome (mk [256, 256, 256, 256]))
+      val () = Harness.checkIntList "and holds a top-level timer"
+                 ([], #1 (W.advance (arm (mk [256, 256, 256, 256] ()) 16777217 1) 300))
+      val () = Harness.checkString "[256,256,256,256,2] is too wide"
+                 ("Domain", outcome (mk [256, 256, 256, 256, 2]))
+      val () = Harness.checkString "top slot of 2^30 ticks builds"
+                 ("ok", outcome (mk (List.tabulate (31, fn _ => 2))))
+      val () = Harness.checkString "top slot of 2^31 ticks does not"
+                 ("Domain", outcome (mk (List.tabulate (32, fn _ => 2))))
+      val maxTick = 2147483647
+      val (_, w1) = W.advance (bigWheel ()) 1
+      fun sched w d () = W.schedule w {delay = d, payload = 1}
+      val () = Harness.checkString "deadline on the last tick"
+                 ("ok", outcome (sched (bigWheel ()) maxTick))
+      val () = Harness.checkString "same, from tick 1"
+                 ("ok", outcome (sched w1 (maxTick - 1)))
+      val () = Harness.checkString "deadline past the last tick"
+                 ("Domain", outcome (sched w1 maxTick))
+      val () = Harness.checkString "delay Int.maxInt from tick 1"
+                 ("Domain", outcome (sched w1 (Option.getOpt (Int.maxInt, maxTick))))
+      val () = Harness.checkString "advance past the last tick"
+                 ("Domain", outcome (fn () => W.advance w1 maxTick))
     in
       ()
     end

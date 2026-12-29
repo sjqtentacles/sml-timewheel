@@ -59,6 +59,11 @@ struct
     , count  : int
     , levels : 'a level vector }
 
+  (* The last tick the clock can reach: the largest `int` under MLton, and the
+     same limit under Poly/ML so both compilers accept the same calls. It also
+     bounds every level's granularity. *)
+  val maxTick = 2147483647
+
   (* ---- small helpers ---- *)
 
   (* Update index `i` of a vector functionally. *)
@@ -124,10 +129,14 @@ struct
       val () = if List.null wheelSizes then raise Domain else ()
       val () = if List.exists (fn s => s < 2) wheelSizes then raise Domain else ()
       (* Build levels with cumulative granularities g_0 = 1, g_(i+1) = g_i*size_i. *)
+      (* The top level's own span is never needed, so it is not computed. *)
+      fun level (g, size) =
+        { size = size, g = g, slots = Vector.tabulate (size, fn _ => []) }
       fun build (_, []) = []
+        | build (g, [size]) = [level (g, size)]
         | build (g, size :: rest) =
-            { size = size, g = g, slots = Vector.tabulate (size, fn _ => []) }
-            :: build (g * size, rest)
+            if g > maxTick div size then raise Domain
+            else level (g, size) :: build (g * size, rest)
     in
       { now = 0
       , nextId = 0
@@ -139,7 +148,7 @@ struct
   (* ---- schedule ---- *)
 
   fun schedule (w : 'a t) {delay : int, payload : 'a} : timerid * 'a t =
-    if delay < 1 then raise Domain
+    if delay < 1 orelse delay > maxTick - #now w then raise Domain
     else
       let
         val { now, nextId, seq, count, levels } = w
@@ -200,7 +209,9 @@ struct
     end
 
   (* Advance exactly one tick: bump `now`, cascade rolled-over levels, then fire
-     and clear the bottom wheel's slot for the new tick. Returns the payloads
+     the timers in the bottom wheel's slot that are due on the new tick. Only
+     when the bottom wheel is also the top one can the slot hold later timers
+     (whole rotations away); those stay where they are. Returns the payloads
      fired (in slot/insertion order) and the new wheel. *)
   fun tick (w : 'a t) : 'a list * 'a t =
     let
@@ -210,8 +221,10 @@ struct
       val lvl0 = Vector.sub (cascaded, 0)
       val { size = size0, ... } = lvl0
       val idx0 = now' mod size0
-      val (fired, lvl0') = takeSlot (lvl0, idx0)
-      val levels' = vupdate (cascaded, 0, lvl0')
+      val (slot, { size, g, slots }) = takeSlot (lvl0, idx0)
+      val (fired, later) = List.partition (fn t => #deadline t = now') slot
+      val slots' = if List.null later then slots else vupdate (slots, idx0, later)
+      val levels' = vupdate (cascaded, 0, { size = size, g = g, slots = slots' })
       val payloads = List.map #payload fired
     in
       ( payloads
@@ -223,7 +236,7 @@ struct
     end
 
   fun advance (w : 'a t) n : ('a list) * 'a t =
-    if n < 0 then raise Domain
+    if n < 0 orelse n > maxTick - #now w then raise Domain
     else
       let
         fun go (w, 0, acc) = (List.concat (List.rev acc), w)
