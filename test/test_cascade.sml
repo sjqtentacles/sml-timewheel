@@ -111,6 +111,32 @@ struct
                  ([1, 2, 3, 4], firedLong)
       val () = Harness.checkInt "nothing left pending after the long advance"
                  (0, W.pending wlong')
+
+      val () = Harness.section "one-level wheel: delays past one rotation wait their turn"
+      val one : int W.t = W.make {wheelSizes = [4]}
+      val o5 = arm one 5 55
+      val (f1, o5a) = W.advance o5 1
+      val () = Harness.checkIntList "delay 5 on [4], advance 1 -> nothing" ([], f1)
+      val () = Harness.checkInt "still pending" (1, W.pending o5a)
+      val () = Harness.checkIntList "delay 5 on [4], advance 4 -> nothing"
+                 ([], #1 (W.advance o5 4))
+      val (f5, o5b) = W.advance o5a 4
+      val () = Harness.checkIntList "delay 5 on [4], tick 5 fires" ([55], f5)
+      val () = Harness.checkInt "none left" (0, W.pending o5b)
+      val () = Harness.checkIntList "delay equal to the size fires on tick 4"
+                 ([44], #1 (W.advance (arm one 4 44) 4))
+      val () = Harness.checkIntList "delay equal to the size, advance 3 -> nothing"
+                 ([], #1 (W.advance (arm one 4 44) 3))
+      (* Three timers share slot 1; each fires on its own rotation. *)
+      val shared = arm (arm (arm (arm one 9 9) 1 1) 5 5) 9 90
+      val () = Harness.checkIntList "shared slot fires by deadline, then insertion"
+                 ([1, 5, 9, 90], #1 (W.advance shared 9))
+      val () = Harness.checkInt "shared slot after one rotation"
+                 (3, W.pending (#2 (W.advance shared 4)))
+      val (late, sharedL) = W.schedule shared {delay = 13, payload = 13}
+      val () = Harness.checkIntList "a waiting timer can still be cancelled"
+                 ([5, 9, 90],
+                  #1 (W.advance (W.cancel (#2 (W.advance sharedL 1)) late) 13))
     in
       ()
     end

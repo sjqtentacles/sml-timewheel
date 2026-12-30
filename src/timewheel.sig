@@ -48,16 +48,20 @@ sig
      lowest (finest) level first. For example `{wheelSizes = [256, 64, 64, 64]}`
      is the canonical four-level wheel covering 256*64*64*64 ticks. Every size
      must be >= 2 and the list must be non-empty (otherwise `Domain` is
-     raised). The clock starts at tick 0 with no timers armed. *)
+     raised), and the product of all sizes but the last, the width in ticks of
+     one top-level slot, must not exceed 2^31 - 1 (`Domain` otherwise). The
+     clock starts at tick 0 with no timers armed. *)
   val make : {wheelSizes : int list} -> 'a t
 
   (* `schedule w {delay, payload}` arms a new timer that fires `delay` ticks
      from the current tick, carrying `payload`. `delay` must be >= 1 (`Domain`
-     otherwise). Returns the new timer's id together with the updated wheel. *)
+     otherwise), and the resulting deadline must not pass tick 2^31 - 1, the
+     last tick the clock can reach on either compiler (`Domain` otherwise).
+     Returns the new timer's id together with the updated wheel. *)
   val schedule : 'a t -> {delay : int, payload : 'a} -> timerid * 'a t
 
-  (* `advance w n` moves the clock forward by `n` ticks (n >= 0; `Domain`
-     otherwise). Returns the payloads of every timer that fired during those
+  (* `advance w n` moves the clock forward by `n` ticks (n >= 0, and not
+     past tick 2^31 - 1; `Domain` otherwise). Returns the payloads of every timer that fired during those
      ticks, in fire order (increasing tick, and insertion order within a tick),
      paired with the updated wheel. *)
   val advance : 'a t -> int -> ('a list) * 'a t
